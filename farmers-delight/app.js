@@ -75,7 +75,7 @@ function mainRecipe(i){
  const count=i.id==='pumpkin_pie'?2:Number(i.qty.match(/^×(\d+)/)?.[1]||1);
  const result=[[i.id,count]];
  if(['chicken_cuts','cod_slice','salmon_slice'].includes(i.id))result.push(['bone_meal',1]);
- return [i.id==='rice'?'조합':i.tool,i.inputs,result,i.pattern,i.bowl];
+ return [i.id==='rice'?'조합':i.tool.split(' → ')[0],i.inputs,result,i.pattern,i.bowl];
 }
 function selectRecipe(i){
  const main=mainRecipe(i);
@@ -90,6 +90,26 @@ function recipeName([method]){
  if(method==='2×2 조합')return '제작대 · 2×2';
  if(method.startsWith('배치'))return '제작대 · 위치 고정';
  return method;
+}
+// Theme the displayed recipe, including alternate cuts and reverse crafts.
+function station([method]){
+ if(method.includes('조합'))return 'craft';
+ if(method.startsWith('냄비'))return 'pot';
+ if(method==='도마')return 'cut';
+ if(method==='굽기'||method.startsWith('훈연기'))return 'heat';
+ return 'field';
+}
+const stationMarks={
+ craft:'M1 1h14v14H1z M3 3v2h2V3z M7 3v2h2V3z M11 3v2h2V3z M3 7v2h2V7z M7 7v2h2V7z M11 7v2h2V7z M3 11v2h2v-2z M7 11v2h2v-2z M11 11v2h2v-2z',
+ pot:'M6 1h4v2h3v1h1v1H2V4h1V3h3z M0 7h2V6h12v1h2v2h-2v4h-1v1H3v-1H2V9H0z M4 8v4h1V8z',
+ cut:'M1 7h1V6h1V5h1V4h1V3h1V2h4v2H9v1H8v1H7v1H6v1H5v1H4v1H3V9H2V8H1z M10 1h1V0h3v2h-1v1h-1v1h-2z M1 11h11v1h3v2h-3v1H1z',
+ heat:'M6 0h2v1h2v2h1v2h1v2h1V5h1v2h1v5h-1v2h-2v1H9v-2h1v-3H9V8H8v2H7v1H6v3h1v1H4v-1H2v-2H1V8h1V6h1V4h1v3h1V5h1z',
+ hunt:'M1 4h2V2h2V1h7v3H6v1H5v1H4v1H3v5H1z M14 1h1v4h-1v1h-1v1h-1v1h-1v1H9v2H7v2H5v2H3v-2h1v-2h2V9h2V7h2V5h2V3h2z',
+ field:'M1 3h4v1h2v2h1V4h1V3h1V2h5v4h-1v1h-1v1H9v4h4v2H3v-2h4V9H4V8H2V7H1z'
+};
+function stationLabel(r){
+ const label=recipeName(r).replace('냄비 ','냄비 · ').replace('훈연기 ','훈연기 · ');
+ return '<span class="station-label"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" fill-rule="evenodd" shape-rendering="crispEdges"><path d="'+stationMarks[r[0]==='사냥'?'hunt':station(r)]+'"/></svg>'+label+'</span>';
 }
 function choice(keys){
  if(keys.includes(state.ing))return state.ing;
@@ -135,8 +155,8 @@ function card(i){
  const r=selectRecipe(i);
  const servings=i.extra.includes(r)?'':(i.g===9||i.g===10||i.id==='rice_roll_medley_block')?i.qty:i.id==='rotten_tomato'?'확률 5%':'';
  const note=i.g===9?'한 그릇':i.g===10?'한 조각':'';
- return '<article class="card"><button class="openCard" data-open="'+i.id+'">'+
- '<span class="line"><span><h3>'+i.n+'</h3><span class="mini">'+recipeName(r)+(servings?' <b>'+servings+'</b>':'')+'</span></span></span>'+
+ return '<article class="card" data-station="'+station(r)+'"><button class="openCard" data-open="'+i.id+'">'+
+ '<span class="line"><span><h3>'+i.n+'</h3><span class="mini">'+stationLabel(r)+(servings?' <b>'+servings+'</b>':'')+'</span></span></span>'+
  diagram(r)+'<span class="desc">'+recipeText(i,r)+'</span><span class="meta">'+
  (note?'<span class="mini">'+note+'</span>':'')+cal(i,true)+badge(i)+(!i.stats&&!i.eff?'<span class="mini">'+groups[i.g]+'</span>':'')+
  '</span></button><button class="book" data-save="'+i.id+'" aria-label="'+i.n+' 저장" aria-pressed="'+saved.has(i.id)+'">'+ic('mark',20)+'</button></article>';
@@ -211,7 +231,7 @@ function detail(i){
  if(i.stats||i.eff)s+='<div class="pills">'+cal(i,true)+badge(i,true)+'</div><div class="unit">'+(i.g===9?'한 그릇 기준 · 설치한 뒤 빈 그릇으로 4번 덜어 먹어요.':i.g===10?'도마에서 자른 한 조각 기준':i.id==='horse_feed'?'동물 전용':i.id==='rice_roll_medley_block'?'개별 초밥과 김밥 조각 기준':'한 번 먹을 때 기준')+'</div>';
  s+='<h4>'+(i.g===0||i.g===13?'얻는 법':'필요한 재료')+'</h4><p>'+i.desc+'</p>';
  const main=mainRecipe(i);
- s+='<h4>'+recipeName(main)+'</h4>'+diagram(main);
+ s+='<section class="recipe-panel" data-station="'+station(main)+'"><h4>'+stationLabel(main)+'</h4>'+diagram(main)+'</section>';
  if(i.inputs.some(row=>row[2].length>1))s+='<p class="muted">그림은 가능한 조합 중 하나예요. 아래에서 대체 재료를 확인하세요.</p>';
  if(i.inputs.length&&i.id!=='rotten_tomato')s+='<h4>재료별 선택지</h4><div class="muted">각 줄에서 필요한 수량만큼 골라요. 재료를 누르면 쓰임새를 볼 수 있어요.</div><div class="inglist">'+chips(i.inputs)+'</div>';
  if(i.bowl)s+='<div class="next"><b>용기 칸</b>'+img({그릇:'bowl',호박:'pumpkin',유리병:'glass_bottle'}[i.bowl],24)+i.bowl+' 1개</div>';
@@ -220,7 +240,7 @@ function detail(i){
  if(note)s+='<p class="note">'+note+'</p>';
  if(i.extra.length&&i.g!==13){
   s+='<h4>다른 조리법과 손질</h4>';
-  for(const r of i.extra)s+='<div class="other"><b>'+recipeName(r)+'</b>'+diagram(r)+'<p>'+recipeText(i,r)+'</p></div>';
+  for(const r of i.extra)s+='<div class="other recipe-panel" data-station="'+station(r)+'">'+stationLabel(r)+diagram(r)+'<p>'+recipeText(i,r)+'</p></div>';
  }
  const needed=[...new Set(i.inputs.flatMap(r=>r[2]).filter(a=>byId.has(a)&&a!==k))];
  if(needed.length)s+='<h4>재료 준비하기</h4><div class="next">'+needed.map(link).join('')+'</div>';
