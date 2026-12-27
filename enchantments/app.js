@@ -44,40 +44,66 @@ function sync(push=false){
 }
 function refresh(){sync();render()}
 function jump(){if($('#main').getBoundingClientRect().top<0)$('#main').scrollIntoView({block:'start'})}
-function badge(s){
- const direct=state.item?s.table.includes(state.item):s.table.length;
- return '<span class="badge '+(s.curse?'risk':s.treasure?'gold':direct?'':'plain')+'">'+(s.curse?'저주':s.treasure?'보물 마법':direct?'부여대':'모루')+'</span>'
+// Restrict both the displayed equipment and the method to the same matching items.
+const gearWords=into(gear,j=>[gear[j].n,...gear[j].names,j,...(aliases[j]||'').split(' ')].map(clean).filter(Boolean));
+function gearScope(){
+ if(state.tab==='build')return [state.build];
+ const group=categories[state.cat][2];
+ const terms=state.q.trim().split(/\s+/).map(clean).filter(Boolean);
+ const exact=gearIds.find(j=>gearWords[j].includes(terms.join('')));
+ const named=exact?[exact]:gearIds.filter(j=>terms.some(t=>gearWords[j].includes(t)));
+ return gearIds.filter(j=>(!group.length||group.includes(j))&&(!state.item||state.item===j)&&(!named.length||named.includes(j)));
+}
+function matchingGear(s,scope){
+ return s.g.filter(j=>scope.includes(j)&&(state.method==='table'?s.table.includes(j):state.method==='book'?!s.table.includes(j):true))
+}
+function focusItem(){
+ const scope=gearScope();
+ return scope.length===1?scope[0]:''
+}
+function route(s,matched){
+ if(s.curse)return '저주';
+ if(s.treasure)return '보물 마법';
+ const direct=matched.filter(j=>s.table.includes(j)).length;
+ return !direct?'모루 필요':direct===matched.length?'부여대':'장비별 상이'
+}
+function badge(s,matched){
+ const label=route(s,matched);
+ return '<span class="badge '+(s.curse?'risk':s.treasure?'gold':label==='부여대'?'':'plain')+'">'+label+'</span>'
 }
 const level=s=>roman[s.lv.length];
-function card(k){
- const s=spells[k],specific=state.item?gear[state.item].n:s.g.length>10?'여러 장비':s.g.length===5&&s.g.includes('helmet')?'방어구':s.g.length>3?s.g.map(j=>gear[j].n).slice(0,1)+' 외 '+(s.g.length-1)+'종':s.g.map(j=>gear[j].n).join(' · ');
+function card(k,matched){
+ const s=spells[k],specific=matched.length>10?'여러 장비':matched.length===5&&matched.includes('helmet')?'방어구':matched.length>3?gear[matched[0]].n+' 외 '+(matched.length-1)+'종':matched.map(j=>gear[j].n).join(' · ');
  return `<article class="card"><button class="openCard" data-detail="${k}" aria-label="${s.n} 상세 보기"><span class="line"><span class="thumb">${img(s.icon,46)}</span><span><strong class="ename">${s.n}</strong><span class="mini" lang="en">${s.en}</span></span></span>
- <span class="desc">${s.desc}</span><span class="meta"><span class="cal">최대 <b>${level(s)}</b></span><span class="cal">${specific}</span>${badge(s)}</span></button>
+ <span class="desc">${s.desc}</span><span class="meta"><span class="cal">최대 <b>${level(s)}</b></span><span class="cal">${specific}</span>${badge(s,matched)}</span></button>
  <button class="book" data-save="${k}" aria-pressed="${saved.has(k)}" aria-label="${s.n} 저장">${ic('mark',18)}</button></article>`
 }
 function render(){
  const {cat,item,tab,method,sort}=state,catData=categories[cat],list=['all','saved'].includes(tab);
- if(q.value!==state.q)q.value=state.q;$('#clearQ').hidden=!state.q;$('#nSaved').textContent=saved.size;
+ if(q.value!==state.q)q.value=state.q;$('kbd').hidden=!!state.q;$('#clearQ').hidden=!state.q;$('#nSaved').textContent=saved.size;
  all('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
  $('aside').hidden=$('.filters').hidden=!list;$('#main').classList.toggle('full',!list);$('#active').innerHTML='';
  if(tab==='guide'){ $('#title').textContent='마법 부여 가이드';results.innerHTML=guide();return }
  if(tab==='build'){buildView();return}
  $('#cats').innerHTML=categories.map(([n,i],j)=>(j===11?'<div class="divide"></div>':'')+`<button data-cat="${j}" class="${j===cat?'sel':''}" aria-pressed="${j===cat}">${img(i,26)}${n}</button>`).join('');
+ const cats=$('#cats'),sel=$('#cats .sel');
+ if(sel&&cats.scrollWidth>cats.clientWidth)cats.scrollLeft=state.cat?sel.offsetLeft-cats.offsetLeft-10:0;
  $('#item').innerHTML=options({'':'전체 장비',...gearOptions},item);$('#method').innerHTML=options(methods,method);$('#sort').innerHTML=options(sorts,sort);
  const words=state.q.trim().split(/\s+/).map(clean).filter(Boolean);
- const precise=gearIds.find(j=>[gear[j].n,...gear[j].names,j].map(clean).includes(words.join('')));
+ const scope=gearScope(),target=scope.length===1?scope[0]:'';
+ const matches=into(spells,k=>matchingGear(spells[k],scope));
  const show=ids.filter(k=>{
- const s=spells[k],direct=item?s.table.includes(item):s.table.length;
- return (!precise||s.g.includes(precise))&&(tab!=='saved'||saved.has(k))&&(!cat||(catData[3]?catData[3](s):catData[2].some(j=>s.g.includes(j))))&&(!item||s.g.includes(item))&&
- (!method||{table:direct,trade:s.trade,rare:!s.trade,book:!direct}[method])&&
+ const s=spells[k];
+ return matches[k].length&&(tab!=='saved'||saved.has(k))&&(!catData[3]||catData[3](s))&&
+ (method!=='trade'||s.trade)&&(method!=='rare'||!s.trade)&&
  (words.every(w=>searchIndex[k].some(v=>v.includes(w)))||searchIndex[k].some(v=>v.includes(words.join(''))))
  });
  if(sort==='name')show.sort((a,b)=>spells[a].n.localeCompare(spells[b].n,'ko'));
  if(sort==='level')show.sort((a,b)=>spells[b].lv.length-spells[a].lv.length);
  if(!sort&&words.length){const rank=k=>[spells[k].n,spells[k].en,k].some(x=>clean(x)===words.join(''))?0:1;show.sort((a,b)=>rank(a)-rank(b))}
  $('#title').innerHTML=(tab==='saved'?'저장함':item?gear[item].n:state.q?'검색 결과':catData[0])+'<small>'+show.length+'종</small>';
- if(item||cat||method||state.q||sort)$('#active').innerHTML=(item?'<button data-gear="'+item+'">조합 맞춰 보기 ›</button><span class="muted">'+esc(gear[item].names.join(' · '))+'</span>':'')+'<button class="reset" data-reset>필터 초기화</button>';
- results.innerHTML=show.length?'<div class="cards">'+show.map(card).join('')+'</div>':`<div class="empty">${img('book',52)}<h3>${tab==='saved'&&!saved.size?'아직 저장한 마법이 없어요':'조건에 맞는 마법이 없어요'}</h3><p>${tab==='saved'&&!saved.size?'마법 카드의 책갈피를 눌러 이 기기에 저장하세요.':'검색어나 장비 조건을 바꿔 보세요.'}</p><button data-tab="all" class="primary">모든 마법 보기</button></div>`
+ if(item||cat||method||state.q||sort)$('#active').innerHTML=(target?'<button data-gear="'+target+'">'+gear[target].n+' 조합 보기 ›</button><span class="muted">'+esc(gear[target].names.join(' · '))+'</span>':'')+'<button class="reset" data-reset>필터 초기화</button>';
+ results.innerHTML=show.length?'<div class="cards">'+show.map(k=>card(k,matches[k])).join('')+'</div>':`<div class="empty">${img('book',52)}<h3>${tab==='saved'&&!saved.size?'아직 저장한 마법이 없어요':'조건에 맞는 마법이 없어요'}</h3><p>${tab==='saved'&&!saved.size?'마법 카드의 책갈피를 눌러 이 기기에 저장하세요.':'검색어나 장비 조건을 바꿔 보세요.'}</p><button data-tab="all" class="primary">모든 마법 보기</button></div>`
 }
 function acquisition(k){
  const s=spells[k];
@@ -91,13 +117,15 @@ const gearButtons=arr=>'<div class="many">'+arr.map(j=>`<button data-gear="${j}"
 function detail(k){
  const s=spells[k],other=s.g.filter(j=>!s.table.includes(j)),overlap=s.bad.filter(j=>spells[j].g.some(g=>s.g.includes(g))),books=s.bad.filter(j=>!overlap.includes(j));
  const conflictButtons=arr=>'<div class="next">'+arr.map(j=>`<button data-detail="${j}">${img(spells[j].icon,22)}${spells[j].n}</button>`).join('')+'</div>';
- const focusGear=state.tab==='build'?state.build:state.item;
+ const related=matchingGear(s,gearScope());
+ const focusGear=related.length===1?related[0]:'';
+ const directInfo=focusGear?gear[focusGear].n+' 기준 · '+(s.table.includes(focusGear)?'부여대 직접 적용 가능':'마법책과 모루 필요'):s.table.length&&other.length?'부여대 사용 여부는 장비에 따라 달라요.':s.table.length?'부여대 직접 적용 가능':'부여대 직접 적용 불가';
  const def=focusGear&&s.g.includes(focusGear)?focusGear:({mending:'pickaxe',unbreaking:'sword',fortune:'pickaxe',silk_touch:'pickaxe',efficiency:'pickaxe',thorns:'chestplate',protection:'chestplate'})[k]||s.g[0];
  dialog('마법 상세',`<div class="dhead"><span class="thumb">${img(s.icon,58)}</span><div><h3>${s.n} ${level(s)}</h3><small>${s.en} · ${s.curse?'저주':s.treasure?'보물 마법':'일반 마법'}</small></div></div>
  <div class="note"><strong>${s.desc}</strong><p>${s.detail}</p></div>
  <h4>레벨별 효과</h4><div class="inglist">${s.lv.map((v,i)=>'<div class="each"><strong>'+roman[i+1]+'</strong><span>'+v+'</span></div>').join('')}</div>
  ${s.mobs.length?'<h4>효과를 받는 몹</h4><p>'+s.mobs.join(' · ')+'</p>':''}
- <h4>획득 방법</h4><p>${acquisition(k)}</p><p class="muted space">사서 거래 ${s.trade?'가능':'불가'} · 마법 부여대 ${s.table.length?'가능':'불가'}</p>
+ <h4>획득 방법</h4><p><strong>${directInfo}</strong></p><p class="space">${acquisition(k)}</p><p class="muted space">사서 거래 ${s.trade?'가능':'불가'}</p>
  ${s.table.length?'<h4>마법 부여대에서 직접 적용</h4>'+gearButtons(s.table):''}
  ${other.length?'<h4>마법책과 모루로 적용'+(s.table.length?' · 부여대 불가':'')+'</h4>'+gearButtons(other):''}
  <p class="muted space">장비를 누르면 조합을 확인할 수 있어요. 최대 레벨 책 한 권의 기본 부여 비용은 ${Math.max(1,Math.floor(s.fee/2))*s.lv.length}레벨이에요. 이전 작업 비용은 별도예요.</p>
@@ -132,7 +160,7 @@ function guide(){
  ['experience_bottle','모루 비용 줄이기','일반 생존에서 합성 비용이 40레벨 이상이면 작업할 수 없어요. 한 장비에 책을 한 권씩 계속 붙이면 이전 작업 비용이 빠르게 늘어요.','이전에 비슷한 횟수로 작업한 책끼리 짝을 지어 합쳐 보세요. 모루에서 책의 좌우 순서를 바꾸면 비용이 달라질 수도 있어요. 확정 전에 표시되는 비용을 비교하세요.'],
  ['emerald','사서와 보물 마법','기본 사서 거래의 후보는 40종이에요. 수선과 차가운 걸음, 두 저주도 나올 수 있어요. 실험적인 주민 거래 변경을 켠 월드에서는 달라질 수 있어요.','영혼 가속은 피글린 물물교환과 보루 잔해, 신속한 잠행은 고대 도시 상자, 돌풍은 시련의 회당에 있는 불길한 금고에서 찾아보세요.'],
  ['iron_axe','숫돌과 저주','숫돌은 일반 마법과 수선 같은 보물 마법을 지우고 경험치를 일부 돌려줘요. 원하는 마법만 하나씩 골라서 지울 수는 없어요. 귀속 저주와 소실 저주는 남아요.','마법이 유지된 채 내구도만 회복하고 싶다면 수선이나 모루를 사용하세요.'],
- ['book','검색과 공유','도감에서 한국어 이름, 영어 이름, 장비, 효과로 찾아보세요. 전체 장비에서 도끼를 선택한 뒤 모루 필요를 고르면 부여대에서 도끼에 직접 붙일 수 없는 마법만 보여요.','장비별 조합의 추천은 평소 생존 플레이를 위한 예시예요. 조합 공유로 현재 선택을 친구에게 보낼 수 있어요. 책갈피는 지금 쓰는 브라우저에만 저장돼요.']];
+ ['book','검색과 공유','도감에서 한국어 이름, 영어 이름, 장비, 효과로 찾아보세요. ‘장비별 상이’는 일부 장비에만 부여대를 쓸 수 있다는 뜻이에요. ‘도끼’와 ‘모루 필요’를 고르면 부여대에서 도끼에 직접 붙일 수 없는 마법만 보여요.','장비별 조합의 추천은 평소 생존 플레이를 위한 예시예요. 조합 공유로 현재 선택을 친구에게 보낼 수 있어요. 책갈피는 지금 쓰는 브라우저에만 저장돼요.']];
  return '<div class="guide">'+data.map(([i,t,a,b])=>`<section><h3>${img(i,34)}${t}</h3><p>${a}</p><p>${b}</p></section>`).join('')+'</div>'
 }
 function sources(){dialog('자료 출처와 이용 안내',`<div class="source"><p><b>Minecraft Java Edition 26.4.1</b><br>기본 생존 월드의 마법 43종을 수록했어요. 모드, 서버 플러그인, 추가 데이터 팩, 실험적 거래 설정과 베드락 에디션은 제외했어요.</p>
@@ -144,7 +172,7 @@ function notify(text){
 }
 async function share(){
  const url=new URL(location.href);let title='마법 부여 수첩';
- if(state.spell){url.hash='spell='+state.spell;title+=' · '+spells[state.spell].n}
+ if(state.spell){const g=matchingGear(spells[state.spell],gearScope());url.hash=(g.length===1?'item='+g[0]+'&':'')+'spell='+state.spell;title+=' · '+spells[state.spell].n}
  else if(state.tab==='saved')url.hash='';
  else if(state.tab==='build')title+=' · '+gear[state.build].n+' 조합';
  if(navigator.share){try{await navigator.share({title,url:url.href});return}catch(e){if(e.name==='AbortError')return}}
@@ -163,18 +191,18 @@ function closeDialog(){
 }
 function changeTab(tab,g){
  if(popup.open)popup.close();
- const build=g||state.item||state.build;
+ const build=g||focusItem()||state.item||state.build;
  state={...base(),tab,build,picks:build===state.build?state.picks:[]};refresh();jump()
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if('tab' in d)return changeTab(d.tab);
- if('cat' in d){state.cat=+d.cat;state.item='';refresh();return}
+ if('cat' in d){state.cat=+d.cat;state.item='';refresh();jump();return}
  if('detail' in d){const push=!popup.open;state.spell=d.detail;sync(push);detail(d.detail);return}
  if('save' in d)return save(d.save);
  if('share' in d)return share();
  if('reset' in d)return changeTab(state.tab);
- if('gear' in d){const k=state.spell;changeTab('build',d.gear);if(k&&!state.picks.includes(k)&&!conflict(k)){state.picks.push(k);refresh()}return}
+ if('gear' in d){const k=state.spell;changeTab('build',d.gear);if(k&&!state.picks.includes(k)){const blocked=conflict(k);if(blocked)notify(spells[blocked].n+' 선택을 해제하면 '+spells[k].n+' 추가가 가능해요.');else{state.picks.push(k);refresh()}}return}
  if('recommend' in d)return recommend();
  if('empty' in d){state.picks=[];refresh();return}
  if('toggle' in d){const k=d.toggle;if(conflict(k))return;
