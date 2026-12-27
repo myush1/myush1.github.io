@@ -1,0 +1,182 @@
+'use strict';
+const $=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s));
+const esc=v=>String(v??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
+const ic=(k,w=19)=>'<svg aria-hidden="true" width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+({
+mark:'<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.6L5 21V4a1 1 0 0 1 1-1Z"/>',
+search:'<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>',
+share:'<circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><circle cx="5" cy="12" r="3"/><path d="m7.6 10.4 7.6-4.1m-7.6 7.3 7.6 4.1"/>',
+close:'<path d="m5 5 14 14M5 19 19 5"/>',filter:'<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
+food:'<path d="m8 14-4 4M3 17l-1 2 3 3 2-1" stroke="#967142" stroke-width="2.6"/><path d="M7 11 14 3h6l2 3v5l-8 7-6-2Z" fill="#c96d38" stroke="#8c4125"/><path d="m12 10 4-4h2" stroke="#ffcb81"/>',
+sat:'<path d="M20 3Q2 5 5 17Q20 22 20 3Z" fill="#77a55b" stroke="#427247"/><path d="m3 21 12-12" stroke="#427247"/>',
+grid:'<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>'
+})[k]+'</svg>';
+all('[data-icon]').forEach(s=>s.innerHTML=ic(s.dataset.icon,s.dataset.icon==='search'?22:19));
+const img=(k,w=25)=>'<img src="'+FD_ICONS[k]+'" alt="" width="'+w+'" height="'+w+'">';
+const groups=['작물과 씨앗','기본 가공','소·돼지고기','닭·양·생선','밥과 초밥','수프와 스튜','면과 만두','빵과 간편식','샐러드와 접시','잔치 요리','파이와 케이크','음료와 간식','기본 수프·먹이','야생 작물','재료 보관','조리 도구'];
+const catOrder=[4,5,6,7,8,9,10,11,12,0,1,2,3,13,14,15],catImg=['tomato','wheat_dough','ham','salmon_slice','fried_rice','beef_stew','pasta_with_meatballs','hamburger','mixed_salad','roast_chicken_block','apple_pie','apple_cider','dog_food','wild_onions','tomato_crate','cooking_pot'];
+const lead=['fried_rice','beef_stew','pasta_with_meatballs','hamburger','mixed_salad','salmon_roll','roast_chicken_block','apple_pie','hot_cocoa'];
+const {items,labels,alias}=DB, byId=new Map(items.map(i=>[i.id,i]));
+const order=i=>lead.includes(i.id)?lead.indexOf(i.id):50+catOrder.indexOf(i.g);
+const dishes=[...items].sort((a,b)=>order(a)-order(b));
+const index=new Map();
+for(const i of dishes){for(const k of i.keys){if(!index.has(k))index.set(k,[]);index.get(k).push(i)}}
+const norm=s=>String(s||'').toLowerCase().replace(/[\s._·-]+/g,'').replaceAll('계란','달걀').replaceAll('야채','채소').replaceAll('신속','속도증가').replaceAll('모둠','모듬').replaceAll('쇠고기','소고기');
+const keywords={mutton_wrap:'양고기 랩',noodle_soup:'국수 라멘',apple_cider:'사과 사이다',vegetable_noodles:'야채 국수',kelp_roll:'다시마 롤',rice_roll_medley_block:'모둠 초밥',melon_popsicle:'아이스바 아이스크림',tomato_sauce:'토마토소스',dog_food:'강아지 사료',horse_feed:'당나귀 노새 라마',melon_juice:'하트 체력 회복',cabbage_rolls:'양배추 롤',cake:'케익',sweet_berry_cheesecake:'치즈케익'};
+function lookup(i){return [i.n,i.id,i.en,i.keywords,keywords[i.id],i.eff,i.desc,i.tool,i.bowl,groups[i.g],...i.keys.flatMap(k=>[labels[k],alias[k],k]),...i.extra.flatMap(e=>e[2].map(r=>labels[r[0]]))].map(norm)}
+for(const i of items)i.search=lookup(i);
+const effects=['배부름','배부름 5분','배부름 3분','배부름 1분','배부름 30초','재생','체력 회복','속도 증가','흡수','발광','효과 제거','불 끄기','점프 강화','힘','저항','허기','멀미','0.8초 섭취','효과 없음'];
+const methods=['냄비','조합','배치 조합','도마','굽기','훈연기','재배','채집','수확','사냥'];
+const sorts=['이름순','음식 높은 순','포화도 높은 순','배부름 긴 순'];
+const select=(id,title,ls)=>$(id).innerHTML='<option value="">'+title+'</option>'+ls.map(x=>'<option>'+x+'</option>').join('');
+select('#effect','모든 효과',effects);select('#method','조리법',methods);select('#sort','기본순',sorts);
+let saved=new Set();try{saved=new Set(JSON.parse(localStorage.getItem('fdkr-saved-v1')||'[]').filter(k=>byId.has(k)))}catch{}
+let state={},activeDialog='',noticeTimer;
+const popup=$('#popup'),sheet=$('#sheet');
+function read(){
+ const p=new URLSearchParams(location.hash.slice(1)),data={};
+ for(const [k,v] of Object.entries({cat:groups.map((_,j)=>String(j)),ing:[...index.keys()],method:methods,fx:effects,sort:sorts,tab:['ingredients','guide','saved'],item:[...byId.keys()]}))data[k]=v.includes(p.get(k))?p.get(k):'';
+ data.q=p.get('q')||'';return data;
+}
+function write(push=false){
+ const p=new URLSearchParams();for(const k of ['tab','cat','ing','fx','method','sort','q','item'])if(state[k])p.set(k,state[k]);
+ const hash=p.toString().replaceAll('+','%20');const url=location.pathname+location.search+(hash?'#'+hash:'');
+ try{history[push?'pushState':'replaceState']({fd:true},'',url)}catch{location.hash=hash}
+}
+function update(delta,reset=false,scroll=false){
+ state={...(reset?{}:state),...delta,item:''};write();dismiss();render();
+ if(scroll)toList();
+}
+function toList(){const y=$('#main').getBoundingClientRect().top+scrollY-16;window.scrollTo(0,Math.max(0,y))}
+function info(msg){
+ const n=popup.open?$('#modalStatus'):$('#toast');if(!n)return;
+ $('#toast').hidden=true;n.hidden=false;n.textContent=msg;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{n.hidden=true},2500)
+}
+function bookmark(k){saved.has(k)?saved.delete(k):saved.add(k);let ok=true;try{localStorage.setItem('fdkr-saved-v1',JSON.stringify([...saved]))}catch{ok=false}
+ const y=sheet.parentElement.scrollTop;render();if(state.item){detail(byId.get(state.item));popup.scrollTop=y}
+ info(ok?(saved.has(k)?'이 브라우저의 저장함에 담았어요.':'저장함에서 뺐어요.'):'이 브라우저에서는 탭을 닫으면 저장 내역이 사라져요.')}
+async function share(){
+ const u=new URL(location.href);const p=new URLSearchParams(u.hash.slice(1));if(state.item){u.hash='item='+state.item}else if(state.tab==='saved'){p.delete('tab');u.hash=p.toString()}const url=u.href;
+ try{await navigator.clipboard.writeText(url);info(state.item?'요리 링크를 복사했어요.':'현재 화면의 링크를 복사했어요.')}
+ catch{window.prompt('이 링크를 복사해서 공유하세요.',url)}
+}
+const cal=(i,long=false)=>i.stats?'<span class="cal" title="음식 점수">'+ic('food')+'<span>'+(long?'음식 ':'')+'<b>'+i.stats[0]+'</b></span></span><span class="cal" title="포화도">'+ic('sat')+'<span>'+(long?'포화도 ':'')+'<b>'+i.stats[1]+'</b></span></span>':'';
+function badge(i,long=false){
+ const f=i.eff;if(!f)return '';
+ const risk=f.includes('30%');const cls=risk?'risk':f.includes('배부름')?'gold':f.endsWith('초 섭취')?'plain':'';
+ const short={milk_bottle:'효과 1개 제거',hot_cocoa:'해로운 효과 제거',chicken_cuts:'허기 확률 30%',wheat_dough:'허기 확률 30%',raw_pasta:'허기 확률 30%',nether_salad:'멀미 확률 30%',dog_food:'늑대 강화 5분',horse_feed:'말 강화 5분',rabbit_stew:'배부름 5분 외 1개',melon_popsicle:'불 끄기'};
+ return '<span class="badge '+cls+'">'+(long?f:short[i.id]||f)+'</span>';
+}
+function card(i){
+ return '<article class="card"><button class="openCard" data-open="'+i.id+'"><span class="line"><span class="thumb">'+img(i.id,52)+'</span><span><h3>'+i.n+'</h3><span class="mini">'+i.tool+(i.qty?' <b>'+i.qty+'</b>':'')+'</span></span></span><span class="desc">'+i.desc+'</span><span class="meta">'+cal(i,true)+badge(i)+(!i.stats&&!i.eff?'<span class="mini">'+groups[i.g]+'</span>':'')+'</span></button><button class="book" data-save="'+i.id+'" aria-label="'+i.n+' 저장" aria-pressed="'+saved.has(i.id)+'">'+ic('mark',20)+'</button></article>';
+}
+function matchEffect(i,f){
+ if(!f)return true;if(f==='효과 없음')return i.stats&&(!i.eff||/^[02]\.\d초 섭취$/.test(i.eff));
+ if(f==='체력 회복')return i.eff.includes('회복')||['dog_food','horse_feed'].includes(i.id);
+ if(f==='효과 제거')return i.eff.includes('제거');return i.eff.includes(f)
+}
+function matchMethod(i,m){if(!m)return true;return i.tool.includes(m)||i.extra.some(e=>e[0].includes(m))||m==='훈연기'&&i.tool==='굽기'}
+function minutes(i){const z=i.eff.match(/배부름 (\d+)(분|초)/);return z?+z[1]*(z[2]==='분'?60:1):0}
+function filter(s){
+ const q=norm(s.q);
+ const r=dishes.filter(i=>(!q||i.search.some(t=>t.includes(q)))&&(!s.ing||i.keys.includes(s.ing))&&(!s.cat||i.g===+s.cat)&&matchMethod(i,s.method)&&matchEffect(i,s.fx)&&(s.tab!=='saved'||saved.has(i.id)));
+ if(s.sort===sorts[0])r.sort((a,b)=>a.n.localeCompare(b.n,'ko'));
+ if([sorts[1],sorts[2]].includes(s.sort)){const idx=sorts.indexOf(s.sort)-1;r.sort((a,b)=>(b.stats?.[idx]??-1)-(a.stats?.[idx]??-1))}
+ if(s.sort===sorts[3])r.sort((a,b)=>minutes(b)-minutes(a));
+ return r
+}
+function ingredients(query){
+ const q=norm(query);const ks=Array.from(index.keys()).filter(k=>[k,labels[k],alias[k]].some(t=>norm(t).includes(q))).sort((a,b)=>index.get(b).length-index.get(a).length||labels[a].localeCompare(labels[b],'ko'));
+ return ks.length?ks.map(k=>'<button class="ibox" data-ing="'+k+'">'+img(k,30)+labels[k]+'<small>'+index.get(k).length+'</small></button>').join(''):'일치하는 재료가 없어요.'
+}
+function render(){
+ const s=state,tab=s.tab||'all',special=tab==='guide'||tab==='ingredients';
+ $('#q').value=s.q||'';$('#q').placeholder=tab==='ingredients'?'재료 이름을 검색해 보세요':'요리, 재료, 효과를 검색해 보세요';
+ $('#clearQ').hidden=!s.q;$('kbd').hidden=!!s.q;$('#nSaved').textContent=saved.size;
+ all('[data-tab]').forEach(a=>a.classList.toggle('on',a.dataset.tab===tab));
+ $('aside').hidden=special;$('#main').classList.toggle('full',special);$('.filters').hidden=special;
+ $('#method').value=s.method||'';$('#sort').value=s.sort||'';$('#effect').value=s.fx||'';
+ $('#active').innerHTML='';const res=$('#results');const heading=$('#title');
+ if(tab==='guide'){heading.textContent='조리 가이드';res.innerHTML=guide();return}
+ if(tab==='ingredients'){heading.textContent='재료 찾기';res.innerHTML='<p class="info">재료를 누르면 해당 재료를 쓸 수 있는 항목이 열려요. 숫자는 대체 재료로 쓰는 경우를 포함해요.</p><div class="ingredients">'+ingredients(s.q)+'</div>';return}
+ const opts=[['q',s.q],['ing',labels[s.ing]],['fx',s.fx],['method',s.method]].filter(a=>a[1]);
+ $('#active').innerHTML=opts.map(([k,v])=>'<button data-remove="'+k+'">'+esc(v)+ic('close',15)+'</button>').join('')+(opts.length||s.sort?'<button class="reset" data-reset>필터 초기화</button>':'');
+ const r=filter(s);
+ heading.innerHTML=(tab==='saved'?'저장함':s.cat?groups[+s.cat]:opts.length?'검색 결과':'전체 보기')+'<small>'+r.length+'개</small>';
+ $('#cats').innerHTML='<button class="'+(!s.cat?'sel':'')+'" data-cat="">'+ic('grid',22)+'전체 보기</button>'+catOrder.map(j=>([0,13].includes(j)?'<div class="divide"></div>':'')+'<button class="'+(s.cat===String(j)?'sel':'')+'" data-cat="'+j+'">'+img(catImg[j],24)+groups[j]+'</button>').join('');
+ if(!s.cat)$('#cats').scrollLeft=0;if(s.cat){const el=$('#cats .sel');if(el&&$('#cats').scrollWidth>$('#cats').offsetWidth)$('#cats').scrollLeft=el.offsetLeft-30}
+ const empty=tab==='saved'&&!saved.size;
+ res.innerHTML=(tab==='saved'&&saved.size?'<p class="info">저장한 항목은 이 브라우저에만 남아요. 친구에게는 개별 요리 링크를 공유하세요.</p>':'')+(r.length?'<div class="cards">'+r.map(card).join('')+'</div>':'<div class="empty">'+img('cooking_pot',58)+'<h3>'+(empty?'저장한 항목이 없어요':'조건에 맞는 항목이 없어요')+'</h3><p>'+(empty?'카드의 책갈피를 눌러 자주 쓰는 요리를 모아 두세요.':'검색어나 재료, 효과 조건을 줄여 보세요.')+'</p><button class="primary" data-tab="all">전체 도감 보기</button></div>');
+}
+function guide(){
+ const parts=[
+ ['cooking_pot','냄비와 용기','열원 위에 조리용 냄비를 놓아요. 난로와 불붙은 모닥불, 마그마 블록 등을 쓸 수 있어요.','재료는 한 칸에 한 종류씩 넣어요. 양파 2개가 필요하면 한 칸에 쌓지 말고 두 칸에 나눠 넣으세요. 그릇·유리병·호박은 용기 칸에 따로 넣어요.'],
+ ['iron_knife','도마와 제작대','재료를 도마에 놓고 식칼을 들고 우클릭해요. 손질하면 살점 외에 뼈나 뼛가루가 나오는 경우도 있어요.','일반 조합은 순서가 자유로워요. 배치 조합은 각 항목에 있는 제작대 그림을 따르세요. 제작대의 그릇은 다른 재료와 같이 올려요.'],
+ ['fried_rice','음식과 포화도','음식 2점은 허기 막대 한 칸이에요. 최대 20점까지 차요. 포화도는 음식 점수보다 먼저 줄어드는 숨은 수치예요. 실제 저장되는 포화도는 현재 음식 점수를 넘지 못해요.','도감에는 한 개·한 조각·한 그릇당 기본 수치를 적었어요. 이름 옆 수량은 완성량, 재료 옆 수량은 필요한 개수예요. 수량이 없으면 1개예요.'],
+ ['nourishment','배부름','달리기와 점프 등으로 인한 허기 소모를 억제해요. 배가 가득 차도 먹을 수 있어요. 자연 회복이 켜져 있고 체력이 부족하며 음식이 18점 이상이면 회복 중에는 소모가 생길 수 있어요.','이 배포본에서는 수프와 스튜도 배부름을 줘요. 예전 버전의 편안함 효과는 기본 요리에 붙지 않아요.'],
+ ['cabbage_leaf','재료 바꾸기','양배추류는 양배추 한 통이나 잎 한 장이에요. 채소류는 당근·황금 당근·감자·비트·양파·토마토가 해당돼요. 우유류에는 우유 병과 우유 양동이를 쓸 수 있어요.','버섯은 갈색·빨간색·선반 버섯, 달걀은 일반·파란색·갈색 중에서 골라요. 특정 종류만 허용하는 요리는 상세 화면에 그 종류만 표시해요.'],
+ ['salmon_slice','고기와 생선','생선류에는 생대구와 생연어, 그 살점이 들어가요. 고기류에는 소·돼지·닭·양·토끼가 포함돼요. 익힘 상태를 맞춰 주세요.','다진 소고기는 구우면 패티가 돼요. 생베이컨과 구운 베이컨은 다른 재료예요. 햄은 돼지고기 대신 넣을 수 없어요.'],
+ ['roast_chicken_block','한 상 차리기','잔치 요리는 완성품을 설치한 후 빈 그릇으로 우클릭해 네 번 덜어 먹어요. 모듬 초밥은 빈손으로 8개를 하나씩 꺼내요.','파이는 네 조각, 케이크는 일곱 조각으로 나눌 수 있어요. 김밥은 한 줄을 도마에서 세 조각으로 나눠 먹으면 총 음식 점수가 12에서 18로 늘어요.'],
+ ['hot_cocoa','특수 효과','재생은 일정 시간 체력을 회복하고, 흡수는 일시적으로 추가 체력을 줘요. 발광은 블록 너머로도 윤곽이 보이게 해요. 허기는 허기 막대를 더 빨리 소모시키고, 멀미는 화면을 일렁이게 해요.','우유 병은 이로운 효과도 지울 수 있어요. 해로운 효과만 골라 한 개를 지우려면 핫 코코아를 쓰세요. 0.8초·2.4초 섭취는 먹는 데 걸리는 시간이에요.'],
+ ['stove','처음 준비할 도구','아래에서 도구를 선택하면 필요한 재료와 제작대 배치를 확인할 수 있어요.']
+ ];
+ return '<div class="guide">'+parts.map(([k,t,...ps])=>'<section><h3>'+img(k,35)+t+'</h3>'+ps.map(p=>'<p>'+p+'</p>').join('')+(k==='stove'?'<div class="next">'+items.filter(i=>i.g===15).map(i=>link(i.id)).join('')+'</div>':'')+'</section>').join('')+'</div>'
+}
+function dialogTitle(t){return '<div class="titleline"><h2 id="dialogTitle">'+t+'</h2><button class="close" data-close aria-label="닫기">'+ic('close',24)+'</button></div>'}
+function show(t,body,type){
+ activeDialog=type;sheet.innerHTML=dialogTitle(t)+body+'<p hidden id="modalStatus" class="status" role="status"></p>';
+ if(!popup.open)popup.showModal();popup.scrollTop=0;$('.close').focus({preventScroll:true})
+}
+function dismiss(){activeDialog='';if(popup.open)popup.close()}
+function closeSheet(){if(state.item){state.item='';write()}dismiss()}
+function link(k){return '<button data-open="'+k+'">'+img(k,25)+byId.get(k).n+'</button>'}
+function chips(sets){return sets.map(([t,n,keys])=>'<div class="each"><strong>'+esc(t)+' ×'+n+'</strong><div class="many">'+keys.map(k=>'<button data-ing="'+k+'">'+img(k,22)+labels[k]+'</button>').join('')+'</div></div>').join('')}
+function detail(i){
+ const k=i.id;let s='<div class="dhead"><div class="thumb">'+img(k,64)+(i.sl?'<span class="subimg">'+img(i.sl,32)+'</span>':'')+'</div><div><h3>'+i.n+'</h3><small>'+i.en+'</small><div class="mini">'+i.tool+(i.qty?' · '+i.qty:'')+(i.bowl?' · 용기 '+i.bowl:'')+'</div></div></div>';
+ if(i.stats||i.eff)s+='<div class="pills">'+cal(i,true)+badge(i,true)+'</div><div class="unit">'+(i.g===9?'한 그릇 기준 · 설치한 뒤 빈 그릇으로 4번 덜어 먹어요.':i.g===10?'도마에서 자른 한 조각 기준':i.id==='horse_feed'?'동물 전용':i.id==='rice_roll_medley_block'?'개별 초밥과 김밥 조각 기준':'한 번 먹을 때 기준')+'</div>';
+ s+='<h4>'+(i.g===0||i.g===13?'얻는 법':'필요한 재료')+'</h4><p>'+i.desc+'</p>';
+ if(i.pattern.length){const grid=Array.from({length:9},(_,j)=>i.pattern[Math.floor(j/3)]?.[j%3]);s+='<h4>제작대 배치</h4><div class="recipegrid">'+grid.map(a=>'<div class="slot" title="'+(a?labels[a]:'')+'">'+(a?img(a,36):'')+'</div>').join('')+'</div>'}
+ if(i.inputs.length&&i.id!=='rotten_tomato')s+='<h4>재료별 선택지</h4><div class="muted">각 줄에서 필요한 수량만큼 골라요. 재료를 누르면 쓰임새를 볼 수 있어요.</div><div class="inglist">'+chips(i.inputs)+'</div>';
+ if(i.bowl)s+='<div class="next"><b>용기 칸</b>'+img({그릇:'bowl',호박:'pumpkin',유리병:'glass_bottle'}[i.bowl],24)+i.bowl+' 1개</div>';
+ let note=i.note;
+ 
+ if(note)s+='<p class="note">'+note+'</p>';
+ if(i.extra.length&&i.g!==13){s+='<h4>다른 조리법과 손질</h4>';for(const [method,req,out] of i.extra)s+='<div class="note"><b>'+method+'</b> · '+req.map(([name,n,keys])=>(name==='하나 선택'?keys.map(x=>labels[x]).join(' / '):name)+' ×'+n).join(' + ')+'<div class="next">결과 '+out.map(([a,n])=>img(a,24)+labels[a]+' ×'+n).join(' + ')+'</div></div>'}
+ const needed=[...new Set(i.inputs.flatMap(r=>r[2]).filter(a=>byId.has(a)&&a!==k))];
+ if(needed.length)s+='<h4>재료 준비하기</h4><div class="next">'+needed.map(link).join('')+'</div>';
+ const uses=(index.get(k)||[]).filter(j=>j.id!==k);
+ if(uses.length)s+='<h4>이 재료의 쓰임새</h4><div class="next">'+uses.map(j=>link(j.id)).join('')+'</div>';
+ 
+ s+='<div class="dactions"><button data-save="'+k+'" aria-pressed="'+saved.has(k)+'">'+ic('mark')+(saved.has(k)?'저장됨':'저장')+'</button><button class="primary" data-share>'+ic('share')+'링크 복사</button></div>';
+ show(groups[i.g],s,'item')
+}
+function choose(){
+ show('재료 선택','<div class="qbar">'+ic('search')+'<input type="search" placeholder="재료 검색" id="iq" aria-label="재료 검색"></div><p class="info">대체 재료를 포함해 한 가지를 선택할 수 있어요.</p><div class="ingredients">'+ingredients('')+'</div>','pick');
+ $('#iq').addEventListener('input',e=>{sheet.querySelector('.ingredients').innerHTML=ingredients(e.target.value)});$('#iq').focus()
+}
+function sources(){
+ show('자료 출처와 이용 안내','<div class="source"><p>Minecraft Java 26.4 · Fabric · Farmer’s Delight Refabricated 3.6.32</p><p>기존 재료와 요리 90개에 빵·수박 조각, 야생 작물과 버섯 9개, 보관 블록 8개, 조리 도구 5개를 더한 도감이에요. 조각과 한 판, 잔치상과 1인분은 함께 표시해요.</p><p>아이템 등록 정보, 조리법, 한국어 번역과 공통 태그를 대조했어요. 모든 조합을 게임 안에서 직접 시험한 것은 아니며, 애드온과 서버 설정에 따라 달라질 수 있어요.</p><a href="https://modrinth.com/mod/farmers-delight-refabricated/version/26.4-3.6.32">모드 배포 파일</a><a href="https://github.com/MehVahdJukaar/FarmersDelightRefabricated">모드 소스와 아이콘 · vectorwing 및 Refabricated 팀</a><a href="https://modrinth.com/mod/fabric-api/version/PBs6hru1">Fabric API 공통 재료 태그</a><a href="https://github.com/misode/mcmeta/tree/26.4-data/data/minecraft/tags/item">Minecraft 26.4 재료 분류</a><a href="https://github.com/InventivetalentDev/minecraft-assets">기본 게임 아이콘 © Mojang Studios</a><p>저장함은 현재 기기의 브라우저에만 보관돼요. 공유 링크에는 선택한 요리나 검색 조건이 포함돼요.</p><details><summary>모드 라이선스</summary><div class="license">'+esc(DB.license)+'</div></details></div>','sources')
+}
+function load(){state=read();render();if(state.item)detail(byId.get(state.item));else dismiss()}
+window.addEventListener('hashchange',load);
+window.addEventListener('scroll',()=>$('#up').hidden=scrollY<600,{passive:true});
+$('#up').onclick=()=>window.scrollTo(0,0);
+$('#q').oninput=e=>update({q:e.target.value,tab:state.tab==='guide'?'':state.tab});
+$('#clearQ').onclick=()=>{update({q:''});$('#q').focus()};
+for(const [el,k] of [['#method','method'],['#effect','fx'],['#sort','sort']])$(el).onchange=e=>update({[k]:e.target.value});
+$('#pick').onclick=choose;$('#sources').onclick=sources;
+popup.addEventListener('cancel',e=>{e.preventDefault();closeSheet()});popup.onclick=e=>{if(e.target===popup)closeSheet()};
+document.addEventListener('keydown',e=>{if(e.key==='/'&&!popup.open&&document.activeElement.tagName!=='INPUT'){e.preventDefault();$('#q').focus()}});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const x=b.dataset;
+ if('share' in x)share();
+ else if('close' in x)closeSheet();
+ else if(x.save)bookmark(x.save);
+ else if('cat' in x)update({cat:x.cat},false,true);
+ else if(x.tab){update({tab:x.tab==='all'?'':x.tab},true);window.scrollTo(0,0)}
+ else if(x.open){state.item=x.open;write(true);detail(byId.get(x.open))}
+ else if(x.ing){const reset=!!state.item||state.tab==='ingredients';update({ing:x.ing},reset,true)}
+ else if(x.remove)update({[x.remove]:''});
+ else if('reset' in x)update({tab:state.tab},true)
+});
+load()

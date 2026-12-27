@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fffaf0">
+<meta name="description" content="Farmer’s Delight Refabricated 26.4의 한국어 요리 도감. 식재료와 효과별로 요리를 찾고 제작대 배치와 대체 재료를 확인하세요.">
+<meta property="og:title" content="농부의 요리 수첩 · Farmer’s Delight">
+<meta property="og:description" content="가지고 있는 재료로 만들 수 있는 요리를 찾아보세요. 재료, 조리 과정, 음식 수치와 효과를 한곳에서 확인할 수 있어요.">
+<meta property="og:image" content="https://myush1.github.io/farmers-delight/farm.png">
+<title>농부의 요리 수첩 · Farmer’s Delight</title>
+<link rel="icon" href="i/cooking_pot.png"><link rel="stylesheet" href="style.css">
+<script src="icons.js" defer></script><script src="data.js" defer></script><script src="app.js" defer></script>
+</head>
+<body>
+<header><div class="wrap head">
+<a class="brand" href="./"><img src="i/cooking_pot.png" alt="" width="36">Farmer’s Delight</a>
+<nav><button data-tab="all" class="on">요리 도감</button><button data-tab="ingredients">재료 찾기</button><button data-tab="guide">조리 가이드</button></nav>
+<div class="actions"><button data-tab="saved" aria-label="저장한 항목" title="저장한 항목"><span data-icon="mark"></span><span class="wide">저장함</span><b id="nSaved">0</b></button><button class="share" data-share aria-label="링크 공유"><span data-icon="share"></span><span class="wide">공유</span></button></div>
+</div></header>
+<div class="hero"><div class="scenery"></div><div class="wrap intro">
+<div class="edition">MINECRAFT 26.4 <i></i> REFABRICATED 3.6.32</div>
+<h1>농부의 요리 수첩</h1>
+<div class="search"><span data-icon="search"></span><input id="q" placeholder="요리, 재료, 효과를 검색해 보세요" type="search" autocomplete="off" aria-label="요리, 재료, 효과 검색"><button id="clearQ" aria-label="검색어 지우기" hidden><span data-icon="close"></span></button><kbd>/</kbd></div>
+</div></div>
+<main class="wrap" id="main">
+<aside><h2>카테고리</h2><div id="cats"></div></aside>
+<section class="body">
+<div class="toolbar"><h2 id="title">전체 보기</h2><div class="filters"><button id="pick"><span data-icon="filter"></span><span id="material">재료 선택</span></button><select aria-label="효과 필터" id="effect"></select><select id="method" aria-label="조리법 필터"></select><select id="sort" aria-label="정렬"></select></div></div>
+<div id="active"></div>
+<div id="results"></div><noscript>요리 검색 기능을 사용하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+</section>
+</main>
+<footer><div class="wrap"><div><b>Farmer’s Delight</b> · Refabricated 26.4-3.6.32<br>비공식 한국어 도감 · Mojang 및 Microsoft와 무관한 팬 제작 사이트입니다.</div><button id="sources">자료 출처와 이용 안내</button></div></footer>
+<dialog id="popup" aria-labelledby="dialogTitle"><div id="sheet"></div></dialog>
+<button id="up" aria-label="맨 위로" hidden>맨 위로</button>
+<div id="toast" role="status" hidden></div>
+</body></html>
