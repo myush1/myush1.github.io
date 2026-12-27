@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f3ebff">
+<meta name="description" content="마인크래프트 자바 에디션 26.4.1 마법 부여 43종의 레벨별 효과와 획득법을 살펴보고 장비별 조합을 확인하세요.">
+<meta property="og:title" content="마법 부여 수첩 · Enchantments">
+<meta property="og:description" content="자바 에디션 26.4.1의 마법 43종을 장비별로 검색하고 나만의 인챈트 조합을 공유해 보세요.">
+<meta property="og:image" content="https://myush1.github.io/enchantments/enchanted.png">
+<title>마법 부여 수첩 · Enchantments</title>
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAPFBMVEUAAADW1ta3t7fTohbUlhqZmZlbW1ukLCtlSxfFEzmdGzeJISBUPhNSLhBEMxBsFxdEJQphFBQxIQQWEAV8/BcXAAAAAXRSTlMAQObYZgAAAG1JREFUeNp1z0EWgyAMBNA0NA0WwTG5/101Ik9dOLv5ZBbQa8zsWWvOlyxLzREbr6pTbi3kPJ7/0yUx7hIAOy5aiO4Vv5jwIZoShIXI64djhfRlFsMpgGgRgzt1EeZSeh2CskYdAvhKt7j76683mGkGwVjE2/sAAAAASUVORK5CYII="><link rel="stylesheet" href="style.css">
+<script src="data.js" defer></script><script src="app.js" defer></script>
+</head>
+<body>
+<header><div class="wrap head">
+<a class="brand" href="./"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAPFBMVEUAAADW1ta3t7fTohbUlhqZmZlbW1ukLCtlSxfFEzmdGzeJISBUPhNSLhBEMxBsFxdEJQphFBQxIQQWEAV8/BcXAAAAAXRSTlMAQObYZgAAAG1JREFUeNp1z0EWgyAMBNA0NA0WwTG5/101Ik9dOLv5ZBbQa8zsWWvOlyxLzREbr6pTbi3kPJ7/0yUx7hIAOy5aiO4Vv5jwIZoShIXI64djhfRlFsMpgGgRgzt1EeZSeh2CskYdAvhKt7j76683mGkGwVjE2/sAAAAASUVORK5CYII=" alt="" width="36">Enchantments</a>
+<nav><button data-tab="all" class="on">마법 도감</button><button data-tab="build">장비별 조합</button><button data-tab="guide">사용 가이드</button></nav>
+<div class="actions"><button data-tab="saved" aria-label="저장한 항목" title="저장한 항목"><span data-icon="mark"></span><span class="wide">저장함</span><b id="nSaved">0</b></button><button class="share" data-share aria-label="링크 공유"><span data-icon="share"></span><span class="wide">공유</span></button></div>
+</div></header>
+<div class="hero"><div class="scenery"></div><div class="wrap intro">
+<div class="edition">JAVA EDITION <i></i> 26.4.1</div>
+<h1>마법 부여 수첩</h1>
+<div class="search"><span data-icon="search"></span><input id="q" placeholder="마법, 장비, 효과를 검색해 보세요" type="search" autocomplete="off" aria-label="마법, 장비, 효과 검색"><button id="clearQ" aria-label="검색어 지우기" hidden><span data-icon="close"></span></button><kbd>/</kbd></div>
+</div></div>
+<main class="wrap" id="main">
+<aside><h2>장비 분류</h2><div id="cats"></div></aside>
+<section class="body">
+<div class="toolbar"><h2 id="title">전체 보기</h2><div class="filters"><select aria-label="장비 필터" id="item"></select><select aria-label="획득 방법 필터" id="method"></select><select id="sort" aria-label="정렬"></select></div></div>
+<div id="active"></div>
+<div id="results"></div><noscript>마법 검색 기능을 사용하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+</section>
+</main>
+<footer><div class="wrap"><div><b>Enchantments</b> · Minecraft Java Edition 26.4.1<br>비공식 한국어 도감 · Mojang 및 Microsoft와 무관한 팬 제작 사이트입니다.</div><a href="../farmers-delight/">농부의 요리 수첩 ↗</a><button id="sources">자료 출처와 이용 안내</button></div></footer>
+<dialog id="popup" aria-labelledby="dialogTitle"><div id="sheet"></div></dialog>
+<button id="up" aria-label="맨 위로" hidden>맨 위로</button>
+<div id="toast" role="status" hidden></div>
+</body></html>
