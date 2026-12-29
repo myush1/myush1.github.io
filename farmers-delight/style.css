@@ -237,3 +237,23 @@ button.mc-slot:active:before{filter:brightness(1.6)}
  #sheet .pills .cal,#sheet .pills .badge{font-size:.79rem}
  #sheet .pills .cal b{font-size:.85rem}
 }
+
+/* Restore the full recipe detail layout. */
+#popup:has(.dhead){width:min(94%,655px)}
+#sheet:has(.dhead){padding:0 26px 24px}
+#sheet:has(.dhead) .titleline{padding:16px 0}
+#sheet:has(.dhead) .titleline h2{font-size:1.25rem}
+#sheet .dhead{margin-top:18px;gap:18px}
+#sheet .dhead .thumb{width:86px;height:86px}
+#sheet .dhead h3{font-size:1.6rem}
+#sheet .dhead small{font-size:.9rem}
+#sheet .pills{margin:16px 0 8px;gap:12px}
+#sheet .pills .cal,#sheet .pills .badge{font-size:.95rem}
+#sheet:has(.dhead) .recipe-panel h4{margin:0}
+#sheet:has(.dhead) .dactions{margin-top:22px;padding-top:16px}
+@media(max-width:580px){
+ #sheet:has(.dhead){padding:0 16px 18px}
+ #sheet .dhead{gap:12px}
+ #sheet .dhead .thumb{width:70px;height:70px}
+ #sheet .dhead h3{font-size:1.3rem}
+}

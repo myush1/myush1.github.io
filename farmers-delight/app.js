@@ -379,23 +379,29 @@ function outside(el,e){
  const box=el.getBoundingClientRect();
  return e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom;
 }
+function chips(sets){return sets.map(([t,n,keys])=>'<div class="each"><strong>'+esc(t)+' ×'+n+'</strong><div class="many">'+keys.map(k=>'<button data-key="'+k+'" data-options="'+k+'" aria-haspopup="dialog">'+img(k,22)+labels[k]+'</button>').join('')+'</div></div>').join('')}
 function detail(i){
- const k=i.id,main=selectRecipe(i),field=station(main)==='field'||i.g===13;
- const serving=i.g===9?'한 그릇 기준':i.g===10?'한 조각 기준':i.id==='horse_feed'?'동물 전용':k==='rice_roll_medley_block'?'종류별 수치':'';
- const subtitle=[i.en,i.qty,serving].filter(Boolean).join(' · ');
- let s='<div class="dhead"><div class="thumb">'+img(k,48)+(i.sl?'<span class="subimg">'+img(i.sl,26)+'</span>':'')+'</div><div><h3>'+i.n+'</h3><small>'+subtitle+'</small></div></div>';
- if(i.stats||i.eff)s+='<div class="pills">'+cal(i,true)+badge(i,true)+'</div>';
- if(field)s+='<p class="origin">'+esc(i.desc)+'</p>';
- s+=panel(main);
- const alternatives=[mainRecipe(i),...i.extra].filter(r=>r[1]!==main[1]||r[0]!==main[0]);
- if(alternatives.length)s+=fold('다른 조리법과 손질',alternatives.map(panel).join(''));
- const note=(i.g===9?'설치한 뒤 그릇으로 네 번 덜어 먹어요. ':'')+(i.note||'').trim();
- if(!field||note){
-  const body=(!field?'<p>'+esc(recipeText(i,main))+'</p>':'')+(note?'<p>'+esc(note)+'</p>':'');
-  s+=fold(field?'채집과 손질':'재료와 조리 팁',body);
+ const k=i.id;let s='<div class="dhead"><div class="thumb">'+img(k,64)+(i.sl?'<span class="subimg">'+img(i.sl,32)+'</span>':'')+'</div><div><h3>'+i.n+'</h3><small>'+i.en+'</small><div class="mini">'+(i.qty||'')+'</div></div></div>';
+ if(i.stats||i.eff)s+='<div class="pills">'+cal(i,true)+badge(i,true)+'</div><div class="unit">'+(i.g===9?'한 그릇 기준 · 설치한 뒤 빈 그릇으로 4번 덜어 먹어요.':i.g===10?'도마에서 자른 한 조각 기준':i.id==='horse_feed'?'동물 전용':i.id==='rice_roll_medley_block'?'개별 초밥과 김밥 조각 기준':'한 번 먹을 때 기준')+'</div>';
+ s+='<h4>'+(i.g===0||i.g===13?'얻는 법':'필요한 재료')+'</h4><p>'+i.desc+'</p>';
+ const main=mainRecipe(i);
+ s+='<section class="recipe-panel" data-station="'+station(main)+'"><h4>'+emblem(main)+stationLabel(main)+'</h4>'+diagram(main)+'</section>';
+ if(station(main)==='craft')s+='<p class="muted">'+(main[0]==='조합'?'배치가 자유로워요. 그림은 레시피 북에 나오는 순서예요.':'그림처럼 재료의 상대적인 위치를 맞춰 주세요.')+'</p>';
+ if(i.inputs.some(row=>row[2].length>1))s+='<p class="muted">그림은 가능한 조합 중 하나예요. 아래에서 대체 재료를 확인하세요.</p>';
+ if(i.inputs.length&&i.id!=='rotten_tomato')s+='<h4>재료별 선택지</h4><div class="muted">각 줄에서 필요한 수량만큼 골라요. 재료를 누르면 쓰임새를 볼 수 있어요.</div><div class="inglist">'+chips(i.inputs)+'</div>';
+ if(i.bowl)s+='<div class="next"><b>용기 칸</b>'+img({그릇:'bowl',호박:'pumpkin',유리병:'glass_bottle'}[i.bowl],24)+i.bowl+' 1개</div>';
+ let note=i.note;
+ 
+ if(note)s+='<p class="note">'+note+'</p>';
+ if(i.extra.length&&i.g!==13){
+  s+='<h4>다른 조리법과 손질</h4>';
+  for(const r of i.extra)s+='<div class="other recipe-panel" data-station="'+station(r)+'">'+emblem(r)+stationLabel(r)+diagram(r)+'<p>'+recipeText(i,r)+'</p></div>';
  }
+ const needed=[...new Set(i.inputs.flatMap(r=>r[2]).filter(a=>byId.has(a)&&a!==k))];
+ if(needed.length)s+='<h4>재료 준비하기</h4><div class="next">'+needed.map(link).join('')+'</div>';
  const uses=(index.get(k)||[]).filter(j=>j.id!==k);
- if(uses.length)s+=fold('쓰임새 · '+uses.length,'<div class="next">'+uses.map(j=>link(j.id)).join('')+'</div>');
+ if(uses.length)s+='<h4>이 재료의 쓰임새</h4><div class="next">'+uses.map(j=>link(j.id)).join('')+'</div>';
+ 
  s+='<div class="dactions"><button data-save="'+k+'" aria-pressed="'+saved.has(k)+'">'+ic('mark')+(saved.has(k)?'저장됨':'저장')+'</button><button class="primary" data-share>'+ic('share')+'링크 복사</button></div>';
  show(groups[i.g],s,'item')
 }
