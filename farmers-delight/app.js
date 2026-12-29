@@ -1,13 +1,10 @@
 'use strict';
 const $=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s));
 const esc=v=>String(v??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
-const ic=(k,w=19)=>'<svg aria-hidden="true" width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+({
+const ic=(k,w=19)=>k==='search'?'<img src="'+FD_ICONS.search+'" width="'+w+'" alt="">':'<svg aria-hidden="true" width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+({
 mark:'<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.6L5 21V4a1 1 0 0 1 1-1Z"/>',
-search:'<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>',
 share:'<circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><circle cx="5" cy="12" r="3"/><path d="m7.6 10.4 7.6-4.1m-7.6 7.3 7.6 4.1"/>',
 close:'<path d="m5 5 14 14M5 19 19 5"/>',filter:'<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
-food:'<path d="m8 14-4 4M3 17l-1 2 3 3 2-1" stroke="#967142" stroke-width="2.6"/><path d="M7 11 14 3h6l2 3v5l-8 7-6-2Z" fill="#c96d38" stroke="#8c4125"/><path d="m12 10 4-4h2" stroke="#ffcb81"/>',
-sat:'<path d="M20 3Q2 5 5 17Q20 22 20 3Z" fill="#77a55b" stroke="#427247"/><path d="m3 21 12-12" stroke="#427247"/>',
 grid:'<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>'
 })[k]+'</svg>';
 all('[data-icon]').forEach(s=>s.innerHTML=ic(s.dataset.icon,s.dataset.icon==='search'?22:19));
@@ -25,7 +22,7 @@ const keywords={mutton_wrap:'양고기 랩',noodle_soup:'국수 라멘',apple_ci
 function lookup(i){return [i.n,i.id,i.en,i.keywords,keywords[i.id],i.eff,i.desc,i.tool,i.bowl,groups[i.g],...i.keys.flatMap(k=>[labels[k],alias[k],k]),...i.extra.flatMap(e=>e[2].map(r=>labels[r[0]]))].map(norm)}
 for(const i of items)i.search=lookup(i);
 const effects=['배부름','배부름 5분','배부름 3분','배부름 1분','배부름 30초','재생','체력 회복','속도 증가','흡수','발광','효과 제거','불 끄기','점프 강화','힘','저항','허기','멀미','0.8초 섭취','효과 없음'];
-const methods=['냄비','조합','배치 조합','도마','굽기','훈연기','재배','채집','수확','사냥'];
+const methods=['제작대 전체','정형','비정형','냄비','도마','굽기','훈연기','재배','채집','수확','사냥'];
 const sorts=['이름순','음식 높은 순','포화도 높은 순','배부름 긴 순'];
 const select=(id,title,ls)=>$(id).innerHTML='<option value="">'+title+'</option>'+ls.map(x=>'<option>'+x+'</option>').join('');
 select('#effect','모든 효과',effects);select('#method','조리법',methods);select('#sort','기본순',sorts);
@@ -34,7 +31,11 @@ let state={},activeDialog='',noticeTimer;
 const popup=$('#popup'),sheet=$('#sheet');
 function read(){
  const p=new URLSearchParams(location.hash.slice(1)),data={};
- for(const [k,v] of Object.entries({view:['recipes'],cat:groups.map((_,j)=>String(j)),ing:[...index.keys()],method:methods,fx:effects,sort:sorts,tab:['ingredients','guide','saved'],item:[...byId.keys()]}))data[k]=v.includes(p.get(k))?p.get(k):'';
+ for(const [k,v] of Object.entries({view:['recipes','full'],cat:groups.map((_,j)=>String(j)),ing:[...index.keys()],method:methods,fx:effects,sort:sorts,tab:['ingredients','guide','saved'],item:[...byId.keys()]}))data[k]=v.includes(p.get(k))?p.get(k):'';
+ // Support existing shared recipe links after renaming the crafting filters.
+ if(p.get('method')==='조합')data.method='제작대 전체';
+ if(p.get('method')==='배치 조합')data.method='정형';
+ if(!p.has('view'))data.view='recipes';
  data.q=p.get('q')||'';return data;
 }
 function write(push=false){
@@ -59,12 +60,13 @@ async function share(){
  try{await navigator.clipboard.writeText(url);info(state.item?'요리 링크를 복사했어요.':'현재 화면의 링크를 복사했어요.')}
  catch{window.prompt('이 링크를 복사해서 공유하세요.',url)}
 }
-const cal=(i,long=false)=>i.stats?'<span class="cal" title="음식 점수">'+ic('food')+'<span>'+(long?'음식 ':'')+'<b>'+i.stats[0]+'</b></span></span><span class="cal" title="포화도">'+ic('sat')+'<span>'+(long?'포화도 ':'')+'<b>'+i.stats[1]+'</b></span></span>':'';
+const cal=(i,long=false)=>i.stats?'<span class="cal" title="음식 점수">'+img('food',18)+'<span>'+(long?'음식 ':'')+'<b>'+i.stats[0]+'</b></span></span><span class="cal" title="포화도">'+img('saturation',18)+'<span>'+(long?'포화도 ':'')+'<b>'+i.stats[1]+'</b></span></span>':'';
 function badge(i,long=false){
  const f=i.eff;if(!f)return '';
  const risk=f.includes('30%');const cls=risk?'risk':f.includes('배부름')?'gold':f.endsWith('초 섭취')?'plain':'';
  const short={milk_bottle:'효과 1개 제거',hot_cocoa:'해로운 효과 제거',chicken_cuts:'허기 확률 30%',wheat_dough:'허기 확률 30%',raw_pasta:'허기 확률 30%',nether_salad:'멀미 확률 30%',dog_food:'늑대 강화 5분',horse_feed:'말 강화 5분',rabbit_stew:'배부름 5분 외 1개',melon_popsicle:'불 끄기'};
- return '<span class="badge '+cls+'">'+(long?f:short[i.id]||f)+'</span>';
+ const icon=[['배부름','nourishment'],['허기','hunger'],['멀미','nausea'],['재생','regeneration'],['발광','glowing'],['흡수','absorption'],['즉시 체력','instant_health'],['속도 증가','speed']].find(([word])=>f.startsWith(word)||f.startsWith('30% 확률로 '+word));
+ return '<span class="badge '+cls+'">'+(icon?img(icon[1],18):'')+(long?f:short[i.id]||f)+'</span>';
 }
 // A crafting grid encodes position only for shaped recipes. Pot containers
 // occupy a separate slot. Quantities refer to the item in the output slot.
@@ -75,20 +77,30 @@ function mainRecipe(i){
  const count=i.id==='pumpkin_pie'?2:Number(i.qty.match(/^×(\d+)/)?.[1]||1);
  const result=[[i.id,count]];
  if(['chicken_cuts','cod_slice','salmon_slice'].includes(i.id))result.push(['bone_meal',1]);
- return [i.id==='rice'?'조합':i.tool.split(' → ')[0],i.inputs,result,i.pattern,i.bowl];
+ return [i.id==='rice'?'조합':i.tool.split(' → ')[0],i.inputs,result,i.pattern,i.bowl,i.sequence];
+}
+function matchesTool(m,f){
+ if(!f)return true;
+ if(f==='제작대 전체')return m.includes('조합');
+ if(f==='정형')return m.includes('조합')&&m!=='조합';
+ if(f==='비정형')return m==='조합';
+ return m.includes(f)||(m==='굽기'&&f==='훈연기')
+}
+function usesIngredient([,req,,,bowl],ing){
+ return !ing||vessel[bowl]===ing||req.some(x=>x[2].includes(ing));
 }
 function selectRecipe(i){
  const main=mainRecipe(i);
  if(i.g===13)return main;
- const uses=([,req,,,bowl])=>!state.ing||vessel[bowl]===state.ing||req.some(x=>x[2].includes(state.ing));
- const matches=([m])=>!state.method||m.includes(state.method)||(m==='굽기'&&state.method==='훈연기');
+ const uses=r=>usesIngredient(r,state.ing);
+ const matches=([m])=>matchesTool(m,state.method);
  const options=[main,...i.extra];
- return options.find(r=>uses(r)&&matches(r))||options.find(uses)||main;
+ return options.find(r=>uses(r)&&matches(r))||options.find(matches)||options.find(uses)||main;
 }
 function recipeName([method]){
- if(method==='조합')return '제작대 · 아무 칸';
- if(method==='2×2 조합')return '제작대 · 2×2';
- if(method.startsWith('배치'))return '제작대 · 위치 고정';
+ if(method==='조합')return '제작대 · 비정형';
+ if(method==='2×2 조합')return '제작대 · 정형';
+ if(method.startsWith('배치'))return '제작대 · 정형';
  return method;
 }
 // Theme the displayed recipe, including alternate cuts and reverse crafts.
@@ -107,9 +119,15 @@ const stationMarks={
  hunt:'M1 4h2V2h2V1h7v3H6v1H5v1H4v1H3v5H1z M14 1h1v4h-1v1h-1v1h-1v1h-1v1H9v2H7v2H5v2H3v-2h1v-2h2V9h2V7h2V5h2V3h2z',
  field:'M1 3h4v1h2v2h1V4h1V3h1V2h5v4h-1v1h-1v1H9v4h4v2H3v-2h4V9H4V8H2V7H1z'
 };
+function emblem(r){
+ const t=station(r),m=r[0];
+ const label=t==='craft'?'제작대':t==='pot'?'냄비':t==='cut'?'도마':t==='heat'?(m.startsWith('훈연기')?'훈연기':'화로'):m;
+ const mark=stationMarks[m==='사냥'?'hunt':t];
+ const svg='<svg class="shape" width="20" height="20" viewBox="0 0 16 16" fill="currentColor" fill-rule="evenodd" shape-rendering="crispEdges" aria-hidden="true"><path d="'+mark+'"/></svg>';
+ return '<span class="tool-art" role="img" aria-label="'+label+'" title="'+label+'">'+svg+'</span>';
+}
 function stationLabel(r){
- const label=recipeName(r).replace('냄비 ','냄비 · ').replace('훈연기 ','훈연기 · ');
- return '<span class="station-label"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" fill-rule="evenodd" shape-rendering="crispEdges"><path d="'+stationMarks[r[0]==='사냥'?'hunt':station(r)]+'"/></svg>'+label+'</span>';
+ return '<span class="station-label">'+recipeName(r).replace('냄비 ','냄비 · ').replace('훈연기 ','훈연기 · ')+'</span>';
 }
 function choice(keys){
  if(keys.includes(state.ing))return state.ing;
@@ -121,15 +139,16 @@ function recipeSlot(key,n=1,choices=[],cls=''){
  return '<span class="mc-slot '+cls+'" title="'+esc(title)+'" data-key="'+(key||'')+'">'+
  (key?img(key,32):'')+(n>1?'<b>'+n+'</b>':'')+'</span>';
 }
-function diagram([method,req,out,pattern=[],bowl='']){
+function diagram([method,req,out,pattern=[],bowl='',sequence]){
  const pot=method.startsWith('냄비'),grid=method.includes('조합')||pot;
- const cells=req.flatMap(([,n,keys])=>Array(n).fill(keys));
+ // Preserve the recipe book's order even when equivalent inputs are grouped in the ingredient list.
+ const cells=sequence?sequence.map(j=>req[j][2]):req.flatMap(([,n,keys])=>Array(n).fill(keys));
  let left='';
  if(grid){
   const slots=Array.from({length:pot?6:9},(_,j)=>{
    const row=Math.floor(j/3), col=j%3;
    if(pattern.length){
-    const key=pattern[row]?.[col];
+    const key=pattern[row-(pattern.length===1?1:0)]?.[col-(pattern[0].length===1?1:0)];
     return key?cells.find(keys=>keys[0]===key)||[key]:[];
    }
    if(method==='2×2 조합')return col<2&&row<2?cells[row*2+col]:[];
@@ -141,7 +160,7 @@ function diagram([method,req,out,pattern=[],bowl='']){
  }else{
   left=recipeSlot(choice(cells[0]),1,cells[0],'mc-big');
  }
- const arrow='<svg class="mc-arrow" viewBox="0 0 32 22" aria-hidden="true"><path fill="currentColor" d="M0 7H18V0H21V3H24V5H27V8H30V10H32V12H30V14H27V17H24V19H21V22H18V15H0Z"/></svg>';
+ const arrow='<span class="mc-arrow" aria-hidden="true"></span>';
  const result=out.map(([key,n])=>recipeSlot(key,n,[],'mc-big')).join('<span class="mc-plus">+</span>');
  const container=bowl?'<span class="mc-container">'+recipeSlot(vessel[bowl])+'<span>'+bowl+'</span></span>':'';
  const summary=cells.map(keys=>labels[choice(keys)]).join(', ')+(bowl?' / 용기 '+bowl:'')+' → '+out.map(([k,n])=>labels[k]+' '+n+'개').join(', ');
@@ -153,10 +172,9 @@ function recipeText(i,r){
 }
 function card(i){
  const r=selectRecipe(i);
- const servings=i.extra.includes(r)?'':(i.g===9||i.g===10||i.id==='rice_roll_medley_block')?i.qty:i.id==='rotten_tomato'?'확률 5%':'';
  const note=i.g===9?'한 그릇':i.g===10?'한 조각':'';
  return '<article class="card" data-station="'+station(r)+'"><button class="openCard" data-open="'+i.id+'">'+
- '<span class="line"><span><h3>'+i.n+'</h3><span class="mini">'+stationLabel(r)+(servings?' <b>'+servings+'</b>':'')+'</span></span></span>'+
+ '<span class="line">'+emblem(r)+'<h3>'+i.n+'</h3></span>'+
  diagram(r)+'<span class="desc">'+recipeText(i,r)+'</span><span class="meta">'+
  (note?'<span class="mini">'+note+'</span>':'')+cal(i,true)+badge(i)+(!i.stats&&!i.eff?'<span class="mini">'+groups[i.g]+'</span>':'')+
  '</span></button><button class="book" data-save="'+i.id+'" aria-label="'+i.n+' 저장" aria-pressed="'+saved.has(i.id)+'">'+ic('mark',20)+'</button></article>';
@@ -166,11 +184,15 @@ function matchEffect(i,f){
  if(f==='체력 회복')return i.eff.includes('회복')||['dog_food','horse_feed'].includes(i.id);
  if(f==='효과 제거')return i.eff.includes('제거');return i.eff.includes(f)
 }
-function matchMethod(i,m){if(!m)return true;return i.tool.includes(m)||i.extra.some(e=>e[0].includes(m))||m==='훈연기'&&i.tool==='굽기'}
+function matchMethod(i,m,ing){
+ if(!m||(i.g===13&&m==='채집'))return true;
+ const recipes=[mainRecipe(i),...i.extra];
+ return recipes.some(r=>matchesTool(r[0],m)&&usesIngredient(r,ing));
+}
 function minutes(i){const z=i.eff.match(/배부름 (\d+)(분|초)/);return z?+z[1]*(z[2]==='분'?60:1):0}
 function filter(s){
  const q=norm(s.q);
- const r=dishes.filter(i=>(!q||i.search.some(t=>t.includes(q)))&&(!s.ing||i.keys.includes(s.ing))&&(!s.cat||i.g===+s.cat)&&matchMethod(i,s.method)&&matchEffect(i,s.fx)&&(s.tab!=='saved'||saved.has(i.id)));
+ const r=dishes.filter(i=>(!q||i.search.some(t=>t.includes(q)))&&(!s.ing||i.keys.includes(s.ing))&&(!s.cat||i.g===+s.cat)&&matchMethod(i,s.method,s.ing)&&matchEffect(i,s.fx)&&(s.tab!=='saved'||saved.has(i.id)));
  if(s.sort===sorts[0])r.sort((a,b)=>a.n.localeCompare(b.n,'ko'));
  if([sorts[1],sorts[2]].includes(s.sort)){const idx=sorts.indexOf(s.sort)-1;r.sort((a,b)=>(b.stats?.[idx]??-1)-(a.stats?.[idx]??-1))}
  if(s.sort===sorts[3])r.sort((a,b)=>minutes(b)-minutes(a));
@@ -188,7 +210,7 @@ function render(){
  $('aside').hidden=special;$('#main').classList.toggle('full',special);$('.filters').hidden=special;
  $('#views').hidden=special;
  $('#results').classList.toggle('compact',s.view==='recipes');
- all('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===(s.view||''))));
+ all('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===(s.view==='recipes'?'recipes':''))));
  $('#method').value=s.method||'';$('#sort').value=s.sort||'';$('#effect').value=s.fx||'';
  $('#active').innerHTML='';const res=$('#results');const heading=$('#title');
  if(tab==='guide'){heading.textContent='조리 가이드';res.innerHTML=guide();return}
@@ -197,17 +219,20 @@ function render(){
  $('#active').innerHTML=opts.map(([k,v])=>'<button data-remove="'+k+'">'+esc(v)+ic('close',15)+'</button>').join('')+(opts.length||s.sort?'<button class="reset" data-reset>필터 초기화</button>':'');
  const r=filter(s);
  heading.innerHTML=(tab==='saved'?'저장함':s.cat?groups[+s.cat]:opts.length?'검색 결과':'전체 보기')+'<small>'+r.length+'개</small>';
- $('#cats').innerHTML='<button class="'+(!s.cat?'sel':'')+'" data-cat="">'+ic('grid',22)+'전체 보기</button>'+catOrder.map(j=>([0,13].includes(j)?'<div class="divide"></div>':'')+'<button class="'+(s.cat===String(j)?'sel':'')+'" data-cat="'+j+'">'+img(catImg[j],24)+groups[j]+'</button>').join('');
- if(!s.cat)$('#cats').scrollLeft=0;if(s.cat){const el=$('#cats .sel');if(el&&$('#cats').scrollWidth>$('#cats').offsetWidth)$('#cats').scrollLeft=el.offsetLeft-30}
+ if(!$('#cats').childElementCount)$('#cats').innerHTML='<button class="'+(!s.cat?'sel':'')+'" data-cat="">'+ic('grid',22)+'전체 보기</button>'+catOrder.map(j=>([0,13].includes(j)?'<div class="divide"></div>':'')+'<button class="'+(s.cat===String(j)?'sel':'')+'" data-cat="'+j+'">'+img(catImg[j],24)+groups[j]+'</button>').join('');
+ all('#cats button').forEach(el=>{
+  const on=el.dataset.cat===(s.cat||'');
+  el.classList.toggle('sel',on);el.setAttribute('aria-pressed',String(on));
+ });
  const empty=tab==='saved'&&!saved.size;
  res.innerHTML=(tab==='saved'&&saved.size?'<p class="info">저장한 항목은 이 브라우저에만 남아요. 친구에게는 개별 요리 링크를 공유하세요.</p>':'')+(r.length?'<div class="cards">'+r.map(card).join('')+'</div>':'<div class="empty">'+img('cooking_pot',58)+'<h3>'+(empty?'저장한 항목이 없어요':'조건에 맞는 항목이 없어요')+'</h3><p>'+(empty?'카드의 책갈피를 눌러 자주 쓰는 요리를 모아 두세요.':'검색어나 재료, 효과 조건을 줄여 보세요.')+'</p><button class="primary" data-tab="all">전체 도감 보기</button></div>');
 }
 function guide(){
  const parts=[
  ['cooking_pot','냄비와 용기','열원 위에 조리용 냄비를 놓아요. 난로와 불붙은 모닥불, 마그마 블록 등을 쓸 수 있어요.','재료는 한 칸에 한 종류씩 넣어요. 양파 2개가 필요하면 한 칸에 쌓지 말고 두 칸에 나눠 넣으세요. 그릇·유리병·호박은 용기 칸에 따로 넣어요.'],
- ['kelp_roll','조합표 읽는 법','왼쪽에 재료를 놓으면 오른쪽의 완성품이 나와요. 오른쪽 아래 숫자는 완성 수량이에요. 숫자가 없으면 1개예요.','제작대에서 위치 고정은 그림대로 배치하고, 아무 칸은 빈 곳에 한 개씩 놓으세요. 냄비는 재료 여섯 칸과 용기 칸이 따로 있어요.','그림을 누르면 대체 재료와 다른 조리법을 볼 수 있어요. 재료 필터를 선택하면 가능한 조합에 그 재료가 표시돼요.'],
- ['iron_knife','도마와 제작대','재료를 도마에 놓고 식칼을 들고 우클릭해요. 손질하면 살점 외에 뼈나 뼛가루가 나오는 경우도 있어요.','일반 조합은 순서가 자유로워요. 배치 조합은 각 항목에 있는 제작대 그림을 따르세요. 제작대의 그릇은 다른 재료와 같이 올려요.'],
- ['fried_rice','음식과 포화도','음식 2점은 허기 막대 한 칸이에요. 최대 20점까지 차요. 포화도는 음식 점수보다 먼저 줄어드는 숨은 수치예요. 실제 저장되는 포화도는 현재 음식 점수를 넘지 못해요.','도감에는 한 개·한 조각·한 그릇당 기본 수치를 적었어요. 재료 이름 옆 수량은 필요한 개수예요. 수량이 없으면 1개예요.'],
+ ['kelp_roll','조합표 읽는 법','왼쪽에 재료를 놓으면 오른쪽의 완성품이 나와요. 오른쪽 아래 숫자는 완성 수량이에요. 숫자가 없으면 1개예요.','제작대 그림은 게임 레시피 북의 순서를 따라요. 정형은 재료의 모양을 맞추고, 비정형은 원하는 칸에 재료를 하나씩 놓으세요. 냄비는 재료 여섯 칸과 용기 칸이 따로 있어요.','그림을 누르면 대체 재료와 다른 조리법을 볼 수 있어요. 재료 필터를 선택하면 가능한 조합에 그 재료가 표시돼요.'],
+ ['iron_knife','도마와 제작대','재료를 도마에 놓고 식칼을 들고 우클릭해요. 손질하면 살점 외에 뼈나 뼛가루가 나오는 경우도 있어요.','비정형 조합은 순서가 자유로워요. 정형 조합은 각 항목에 있는 제작대 그림을 따르세요. 제작대의 그릇은 다른 재료와 같이 올려요.'],
+ ['fried_rice','음식과 포화도','음식 2점은 허기 막대 한 칸이에요. 최대 20점까지 차요. 포화도 표시는 마인크래프트의 ‘포화’ 상태 효과 아이콘을 빌려 썼어요. 포화도는 음식 점수보다 먼저 줄어드는 숨은 수치예요. 실제 저장되는 포화도는 현재 음식 점수를 넘지 못해요.','도감에는 한 개·한 조각·한 그릇당 기본 수치를 적었어요. 재료 이름 옆 수량은 필요한 개수예요. 수량이 없으면 1개예요.'],
  ['nourishment','배부름','달리기와 점프 등으로 인한 허기 소모를 억제해요. 배가 가득 차도 먹을 수 있어요. 자연 회복이 켜져 있고 체력이 부족하며 음식이 18점 이상이면 회복 중에는 소모가 생길 수 있어요.','이 배포본에서는 수프와 스튜도 배부름을 줘요. 예전 버전의 편안함 효과는 기본 요리에 붙지 않아요.'],
  ['cabbage_leaf','재료 바꾸기','양배추류는 양배추 한 통이나 잎 한 장이에요. 채소류는 당근·황금 당근·감자·비트·양파·토마토가 해당돼요. 우유류에는 우유 병과 우유 양동이를 쓸 수 있어요.','버섯은 갈색·빨간색·선반 버섯, 달걀은 일반·파란색·갈색 중에서 골라요. 특정 종류만 허용하는 요리는 상세 화면에 그 종류만 표시해요.'],
  ['salmon_slice','고기와 생선','생선류에는 생대구와 생연어, 그 살점이 들어가요. 고기류에는 소·돼지·닭·양·토끼가 포함돼요. 익힘 상태를 맞춰 주세요.','다진 소고기는 구우면 패티가 돼요. 생베이컨과 구운 베이컨은 다른 재료예요. 햄은 돼지고기 대신 넣을 수 없어요.'],
@@ -227,11 +252,12 @@ function closeSheet(){if(state.item){state.item='';write()}dismiss()}
 function link(k){return '<button data-open="'+k+'">'+img(k,25)+byId.get(k).n+'</button>'}
 function chips(sets){return sets.map(([t,n,keys])=>'<div class="each"><strong>'+esc(t)+' ×'+n+'</strong><div class="many">'+keys.map(k=>'<button data-ing="'+k+'">'+img(k,22)+labels[k]+'</button>').join('')+'</div></div>').join('')}
 function detail(i){
- const k=i.id;let s='<div class="dhead"><div class="thumb">'+img(k,64)+(i.sl?'<span class="subimg">'+img(i.sl,32)+'</span>':'')+'</div><div><h3>'+i.n+'</h3><small>'+i.en+'</small><div class="mini">'+i.tool+(i.qty?' · '+i.qty:'')+(i.bowl?' · 용기 '+i.bowl:'')+'</div></div></div>';
+ const k=i.id;let s='<div class="dhead"><div class="thumb">'+img(k,64)+(i.sl?'<span class="subimg">'+img(i.sl,32)+'</span>':'')+'</div><div><h3>'+i.n+'</h3><small>'+i.en+'</small><div class="mini">'+(i.qty||'')+'</div></div></div>';
  if(i.stats||i.eff)s+='<div class="pills">'+cal(i,true)+badge(i,true)+'</div><div class="unit">'+(i.g===9?'한 그릇 기준 · 설치한 뒤 빈 그릇으로 4번 덜어 먹어요.':i.g===10?'도마에서 자른 한 조각 기준':i.id==='horse_feed'?'동물 전용':i.id==='rice_roll_medley_block'?'개별 초밥과 김밥 조각 기준':'한 번 먹을 때 기준')+'</div>';
  s+='<h4>'+(i.g===0||i.g===13?'얻는 법':'필요한 재료')+'</h4><p>'+i.desc+'</p>';
  const main=mainRecipe(i);
- s+='<section class="recipe-panel" data-station="'+station(main)+'"><h4>'+stationLabel(main)+'</h4>'+diagram(main)+'</section>';
+ s+='<section class="recipe-panel" data-station="'+station(main)+'"><h4>'+emblem(main)+stationLabel(main)+'</h4>'+diagram(main)+'</section>';
+ if(station(main)==='craft')s+='<p class="muted">'+(main[0]==='조합'?'배치가 자유로워요. 그림은 레시피 북에 나오는 순서예요.':'그림처럼 재료의 상대적인 위치를 맞춰 주세요.')+'</p>';
  if(i.inputs.some(row=>row[2].length>1))s+='<p class="muted">그림은 가능한 조합 중 하나예요. 아래에서 대체 재료를 확인하세요.</p>';
  if(i.inputs.length&&i.id!=='rotten_tomato')s+='<h4>재료별 선택지</h4><div class="muted">각 줄에서 필요한 수량만큼 골라요. 재료를 누르면 쓰임새를 볼 수 있어요.</div><div class="inglist">'+chips(i.inputs)+'</div>';
  if(i.bowl)s+='<div class="next"><b>용기 칸</b>'+img({그릇:'bowl',호박:'pumpkin',유리병:'glass_bottle'}[i.bowl],24)+i.bowl+' 1개</div>';
@@ -240,7 +266,7 @@ function detail(i){
  if(note)s+='<p class="note">'+note+'</p>';
  if(i.extra.length&&i.g!==13){
   s+='<h4>다른 조리법과 손질</h4>';
-  for(const r of i.extra)s+='<div class="other recipe-panel" data-station="'+station(r)+'">'+stationLabel(r)+diagram(r)+'<p>'+recipeText(i,r)+'</p></div>';
+  for(const r of i.extra)s+='<div class="other recipe-panel" data-station="'+station(r)+'">'+emblem(r)+stationLabel(r)+diagram(r)+'<p>'+recipeText(i,r)+'</p></div>';
  }
  const needed=[...new Set(i.inputs.flatMap(r=>r[2]).filter(a=>byId.has(a)&&a!==k))];
  if(needed.length)s+='<h4>재료 준비하기</h4><div class="next">'+needed.map(link).join('')+'</div>';
@@ -255,7 +281,7 @@ function choose(){
  $('#iq').addEventListener('input',e=>{sheet.querySelector('.ingredients').innerHTML=ingredients(e.target.value)});$('#iq').focus()
 }
 function sources(){
- show('자료 출처와 이용 안내','<div class="source"><p>Minecraft Java 26.4 · Fabric · Farmer’s Delight Refabricated 3.6.32</p><p>기존 재료와 요리 90개에 빵·수박 조각, 야생 작물과 버섯 9개, 보관 블록 8개, 조리 도구 5개를 더한 도감이에요. 조각과 한 판, 잔치상과 1인분은 함께 표시해요.</p><p>아이템 등록 정보, 조리법, 한국어 번역과 공통 태그를 대조했어요. 모든 조합을 게임 안에서 직접 시험한 것은 아니며, 애드온과 서버 설정에 따라 달라질 수 있어요.</p><a href="https://modrinth.com/mod/farmers-delight-refabricated/version/26.4-3.6.32">모드 배포 파일</a><a href="https://github.com/MehVahdJukaar/FarmersDelightRefabricated">모드 소스와 아이콘 · vectorwing 및 Refabricated 팀</a><a href="https://modrinth.com/mod/fabric-api/version/PBs6hru1">Fabric API 공통 재료 태그</a><a href="https://github.com/misode/mcmeta/tree/26.4-data/data/minecraft/tags/item">Minecraft 26.4 재료 분류</a><a href="https://github.com/InventivetalentDev/minecraft-assets">기본 게임 아이콘 © Mojang Studios</a><p>저장함은 현재 기기의 브라우저에만 보관돼요. 공유 링크에는 선택한 요리나 검색 조건이 포함돼요.</p><details><summary>모드 라이선스</summary><div class="license">'+esc(DB.license)+'</div></details></div>','sources')
+ show('자료 출처와 이용 안내','<div class="source"><p>Minecraft Java 26.4 · Fabric · Farmer’s Delight Refabricated 3.6.32</p><p>아이템, 블록, 조합 칸, 화살표와 상태 효과 이미지는 해당 게임과 모드의 리소스를 사용했어요. 포화도 수치 옆의 아이콘은 ‘포화’ 상태 효과에서 가져왔어요.</p><p>기존 재료와 요리 90개에 빵·수박 조각, 야생 작물과 버섯 9개, 보관 블록 8개, 조리 도구 5개를 더한 도감이에요. 조각과 한 판, 잔치상과 1인분은 함께 표시해요.</p><p>아이템 등록 정보, 조리법, 한국어 번역과 공통 태그를 대조했어요. 모든 조합을 게임 안에서 직접 시험한 것은 아니며, 애드온과 서버 설정에 따라 달라질 수 있어요.</p><a href="https://modrinth.com/mod/farmers-delight-refabricated/version/26.4-3.6.32">모드 배포 파일</a><a href="https://github.com/MehVahdJukaar/FarmersDelightRefabricated">모드 소스와 아이콘 · vectorwing 및 Refabricated 팀</a><a href="https://modrinth.com/mod/fabric-api/version/PBs6hru1">Fabric API 공통 재료 태그</a><a href="https://github.com/misode/mcmeta/tree/26.4-data/data/minecraft/tags/item">Minecraft 26.4 재료 분류</a><a href="https://github.com/InventivetalentDev/minecraft-assets">기본 게임 아이콘 © Mojang Studios</a><p>저장함은 현재 기기의 브라우저에만 보관돼요. 공유 링크에는 선택한 요리나 검색 조건이 포함돼요.</p><details><summary>모드 라이선스</summary><div class="license">'+esc(DB.license)+'</div></details></div>','sources')
 }
 function load(){state=read();render();if(state.item)detail(byId.get(state.item));else dismiss()}
 window.addEventListener('hashchange',load);
@@ -273,8 +299,8 @@ document.addEventListener('click',e=>{
  if('share' in x)share();
  else if('close' in x)closeSheet();
  else if(x.save)bookmark(x.save);
- else if('view' in x)update({view:x.view},false,true);
- else if('cat' in x)update({cat:x.cat},false,true);
+ else if('view' in x)update({view:x.view||'full'});
+ else if('cat' in x)update({cat:x.cat});
  else if(x.tab){update({tab:x.tab==='all'?'':x.tab},true);window.scrollTo(0,0)}
  else if(x.open){state.item=x.open;write(true);detail(byId.get(x.open))}
  else if(x.ing){const reset=!!state.item||state.tab==='ingredients';update({ing:x.ing},reset,true)}
