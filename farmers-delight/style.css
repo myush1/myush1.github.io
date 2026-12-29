@@ -163,9 +163,9 @@ body,main,#cats,.cards{overflow-anchor:none}
 .card .openCard .line .tool-art,#sheet .tool-art{--size:26px;width:var(--size);height:var(--size);display:inline-grid;flex:0 0 var(--size)}
 #sheet .tool-art{margin-right:8px}
 .mc-arrow{height:auto;aspect-ratio:24/16;background:currentColor;--arrow:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAJCAQAAAChr3WYAAAAJklEQVR42mNAgGP/YSwUQaAwpiAIQpnoECyICbEIYjETp+1Y3QkADPFGyQoJLCgAAAAASUVORK5CYII=);-webkit-mask:var(--arrow) center/100% 100% no-repeat;mask:var(--arrow) center/100% 100% no-repeat;image-rendering:pixelated}
-.card .mc-container>span+span{display:none}
+.card .mc-container>.mc-slot+span{display:none}
 .card .mc-container .mc-slot{width:var(--cell);height:var(--cell)}
-.cal:has(+.cal)>img{background:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAkAAAAJCAQAAABKmM6bAAAAKklEQVR42mMAg/9AiAL+awAhRBAhABVECOERxNSMEELYCRHEtBshhOQ+ACpeK/j7CB3bAAAAAElFTkSuQmCC) center/100% 100%}
+
 .badge img{margin-right:5px;vertical-align:-4px}
 .badge{overflow-wrap:anywhere}
 #sheet .recipe-panel h4{display:flex;align-items:center;gap:0}
@@ -185,4 +185,55 @@ body,main,#cats,.cards{overflow-anchor:none}
 #sheet .mini:empty{display:none}
 @media(min-width:369px) and (max-width:580px){
  .compact .card[data-station="cut"] .line .tool-art{--size:25px}
+}
+
+/* Compact metrics and recipe inputs */
+.metric{width:17px;height:17px;flex:none}
+.cal .metric{color:var(--tone,var(--green))}
+.badge .metric{margin-right:5px;vertical-align:-3px}
+.card .openCard,.dish-open{cursor:pointer}
+.dish-open{display:block;text-align:left;color:inherit;line-height:inherit}
+button.mc-slot{gap:0;touch-action:manipulation}
+button.mc-slot img{pointer-events:none}
+button.mc-slot:focus-visible{z-index:1;outline:2px solid var(--tone,var(--green));outline-offset:0}
+@media(hover:hover){button.mc-slot:hover:before{filter:brightness(1.48)}}
+button.mc-slot:active:before{filter:brightness(1.6)}
+#popup:has(.dhead){width:min(94%,500px)}
+#sheet:has(.dhead){padding:0 18px 15px}
+#sheet:has(.dhead) .titleline,#prep .titleline{padding:8px 0}
+#sheet:has(.dhead) .titleline h2,#prep h2{font-size:1rem;color:var(--green)}
+#sheet .dhead{margin-top:12px;gap:12px}
+#sheet .dhead .thumb{width:54px;height:54px}
+#sheet .dhead h3,#prep h3{font-size:1.19rem;line-height:1.35;letter-spacing:-.04em;word-break:keep-all}
+#sheet .dhead small{font-size:.82rem}
+#sheet .pills{margin:12px 0 0;gap:6px 12px}
+#sheet .pills .cal,#sheet .pills .badge{font-size:.84rem;white-space:normal}
+#sheet .pills .badge{padding:3px 6px}
+#sheet .recipe-panel,#prep .recipe-panel{margin:12px 0;padding:11px 12px;border-radius:12px}
+#sheet .recipe-panel h4,#prep .recipe-panel h4{display:flex;align-items:center;margin:0;font-size:.92rem}
+#prep .tool-art{width:23px;height:23px;margin-right:8px}
+#prep .mc-board,#sheet .recipe-panel .mc-board{padding:10px 0;margin:8px 0 0}
+#sheet .mc-flow,#sheet .mc-container,#prep .mc-flow,#prep .mc-container{--cell:min(15.5cqw,43px)}
+.fold{font-size:.91rem;border-top:1px solid var(--line);text-align:left}
+.fold summary{padding:10px 0;cursor:pointer;color:#3c5142;font-weight:650}
+.fold summary::marker{color:#738573;font-size:.85em}
+.fold p,.origin{margin:0 0 10px;font-size:.93rem;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+#sheet .dactions{margin:0;padding-top:10px}
+#prep{width:min(92%,425px);padding:0 18px 12px}
+#prep::backdrop{background:#13271966}
+#prep .titleline{gap:7px}
+#prep .close{margin-left:auto}
+#prep [data-previous]{font:26px/1 sans-serif;width:32px;height:32px;border-radius:7px;background:#eef2e9;color:var(--green)}
+.ingredient-name{display:flex;align-items:center;gap:12px;margin:14px 0;color:var(--ink)}
+.substitutes{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.substitutes button{background:#f4f3ea;border:1px solid #deded2;border-radius:8px;width:38px;height:38px}
+.substitutes button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--green);border-color:var(--green);background:#e4eee1}
+.prep-links{display:flex;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.prep-links button{color:var(--green);background:#edf2e9;flex:1;min-height:38px;border-radius:8px;font-size:.9rem;font-weight:650}
+.prep-links button+button{color:white;background:var(--green)}
+@media(max-width:380px){
+ #sheet:has(.dhead),#prep{padding:0 13px 12px}
+ #sheet .pills{column-gap:7px}
+ #sheet .pills .cal,#sheet .pills .badge{font-size:.79rem}
+ #sheet .pills .cal b{font-size:.85rem}
 }
